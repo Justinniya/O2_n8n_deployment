@@ -1,0 +1,91 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:14
+    container_name: ai_ticket_triage_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: n8n
+      POSTGRES_PASSWORD: n8npass
+      POSTGRES_DB: n8n
+      TZ: Asia/Manila
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - web
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: ai_ticket_triage_n8n
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: n8n
+      DB_POSTGRESDB_PASSWORD: n8npass
+      N8N_BASIC_AUTH_ACTIVE: "true"
+      N8N_BASIC_AUTH_USER: admin
+      N8N_BASIC_AUTH_PASSWORD: admin123
+      N8N_SECURE_COOKIE: "true"
+      N8N_HOST: ai-ticket-triage.automation
+      N8N_PORT: 5678
+      N8N_PROTOCOL: https
+      N8N_EDITOR_BASE_URL: https://ai-ticket-triage.automation
+      WEBHOOK_URL: https://ai-ticket-triage.automation
+
+      N8N_ENCRYPTION_KEY: ai-ticket-triage.automation_encryption
+      GENERIC_TIMEZONE: Asia/Manila
+      TZ: Asia/Manila
+    volumes:
+      - n8n_data:/home/node/.n8n
+    expose:
+      - "5678"
+    networks:
+      - web
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: ai_ticket_triage_pgadmin
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    environment:
+      PGADMIN_DEFAULT_EMAIL: n8n@aitticket.automation
+      PGADMIN_DEFAULT_PASSWORD: admin123
+      TZ: Asia/Manila
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    expose:
+      - "80"
+    networks:
+      - web
+
+  nginx:
+    image: nginx:alpine
+    container_name: ai_ticket_triage_nginx
+    restart: unless-stopped
+    depends_on:
+      - n8n
+      - pgadmin
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    networks:
+      - web
+
+volumes:
+  postgres_data:
+  n8n_data:
+  pgadmin_data:
+
+networks:
+  web:
+    driver: bridge
